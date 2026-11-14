@@ -32,6 +32,7 @@ var
   newW, cumOrig: integer;
   scaleFactor: double;
   lastW, sumNew: integer;
+  lastVis, lastVisW: integer;
   cIdx: integer;
 
   db: TDBGrid;
@@ -86,20 +87,40 @@ begin
         scaleFactor := totalWidth / dg.OrigGridWidth;
         sumNew      := 0;
         newW        := 0;
+        lastVis     := -1;
+        lastVisW    := 0;
 
         for i := 0 to db.Columns.Count - 1 do
         begin
-          newW := LocalRound(dg.ColWidths[i] * scaleFactor);
-          db.Columns[i].Width := Max(1, newW);
-          sumNew := sumNew + db.Columns[i].Width;
+          // A column hidden at capture time has no usable width in VCL
+          // (Width returns -1); leave such a column untouched.
+          if dg.ColWidths[i] > 0 then
+          begin
+            newW := LocalRound(dg.ColWidths[i] * scaleFactor);
+            db.Columns[i].Width := Max(1, newW);
+          end;
+          // Only visible columns take space: sum them only.
+          if db.Columns[i].Visible then
+          begin
+            sumNew := sumNew + db.Columns[i].Width;
+            lastVis := i;
+            if dg.ColWidths[i] > 0 then
+              lastVisW := newW
+            else
+              lastVisW := db.Columns[i].Width;
+          end;
         end;
 
-        // Last column correction: absorb rounding remainder
-        lastW := newW + (totalWidth - sumNew);
-        if Max(1, lastW) - GridLastWOffset > 0 then
-          db.Columns[db.Columns.Count - 1].Width := Max(1, lastW) - GridLastWOffset
-        else
-          db.Columns[db.Columns.Count - 1].Width := Max(1, lastW);
+        // Last column correction: the last VISIBLE column absorbs the
+        // remainder. With all columns visible this is identical to 1.0.
+        if lastVis >= 0 then
+        begin
+          lastW := lastVisW + (totalWidth - sumNew);
+          if Max(1, lastW) - GridLastWOffset > 0 then
+            db.Columns[lastVis].Width := Max(1, lastW) - GridLastWOffset
+          else
+            db.Columns[lastVis].Width := Max(1, lastW);
+        end;
       end;
     end;
 
@@ -122,20 +143,43 @@ begin
         scaleFactor := totalWidth / so.OrigGridWidth;
         sumNew      := 0;
         newW        := 0;
+        lastVis     := -1;
+        lastVisW    := 0;
 
         for i := 0 to sg.ColCount - 1 do
         begin
-          newW := LocalRound(so.ColWidths[i] * scaleFactor);
-          sg.ColWidths[i] := Max(1, newW);
-          sumNew := sumNew + sg.ColWidths[i];
+          // Leave hidden columns untouched: a column hidden at capture time
+          // (captured width 0) and a column hidden now (current width <= 0;
+          // VCL hides a column with ColWidths[i] := -1, LCL with width 0 or
+          // Columns[i].Visible := False). Writing a positive width would
+          // show such a column again.
+          if (so.ColWidths[i] > 0) and (sg.ColWidths[i] > 0) then
+          begin
+            newW := LocalRound(so.ColWidths[i] * scaleFactor);
+            sg.ColWidths[i] := Max(1, newW);
+          end;
+          // A hidden column reports width <= 0: only visible columns are summed.
+          if sg.ColWidths[i] > 0 then
+          begin
+            sumNew := sumNew + sg.ColWidths[i];
+            lastVis := i;
+            if so.ColWidths[i] > 0 then
+              lastVisW := newW
+            else
+              lastVisW := sg.ColWidths[i];
+          end;
         end;
 
-        // Last column correction: absorb rounding remainder
-        lastW := newW + (totalWidth - sumNew);
-        if Max(1, lastW) - GridLastWOffset > 0 then
-          sg.ColWidths[sg.ColCount - 1] := Max(1, lastW) - GridLastWOffset
-        else
-          sg.ColWidths[sg.ColCount - 1] := Max(1, lastW);
+        // Last column correction: the last VISIBLE column absorbs the
+        // remainder. With all columns visible this is identical to 1.0.
+        if lastVis >= 0 then
+        begin
+          lastW := lastVisW + (totalWidth - sumNew);
+          if Max(1, lastW) - GridLastWOffset > 0 then
+            sg.ColWidths[lastVis] := Max(1, lastW) - GridLastWOffset
+          else
+            sg.ColWidths[lastVis] := Max(1, lastW);
+        end;
       end;
     end;
 

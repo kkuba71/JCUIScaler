@@ -2,6 +2,33 @@ JCUIScaler — Release History
 =============================
 
 --------------------------------------------------------------------------------
+2026-11-14  main (unreleased) — grid scaling with hidden columns
+--------------------------------------------------------------------------------
+
+Core
+  - DBGrid and StringGrid: the last-column correction goes to the last
+    visible column and only visible columns are summed. Previously a hidden
+    last column absorbed the remainder and visible columns left a gap.
+  - Columns hidden at capture time are left untouched.
+  - StringGrid: a column hidden at the moment of scaling (width <= 0: VCL
+    ColWidths[i] := -1, LCL width 0 or Columns[i].Visible = False) is no
+    longer given a positive width, so it stays hidden. A column shown again
+    keeps its pre-hide width until the next ScalerOnResize.
+  - Identical to 1.0 when all columns are visible and have a positive width
+    (demo A/B: 12 of 12 screenshots identical).
+
+Documentation
+  - Specification R1-10 (PL and EN): section 5.3 (DBGrid and StringGrid
+    algorithms with hidden columns), section 10 (new limitation: grid
+    columns hidden at run time), section 14 (tests), section 16 (the fix).
+    Document properties updated.
+
+Testing
+  - LCL (GTK2): DBGrid and StringGrid, all cases.
+  - Delphi (VCL): DBGrid verified in a production application. StringGrid
+    hidden-column handling not tested on VCL.
+
+--------------------------------------------------------------------------------
 2026-11-08  1.0 — repository preparation (no code changes)
 --------------------------------------------------------------------------------
 
