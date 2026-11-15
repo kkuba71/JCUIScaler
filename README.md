@@ -91,7 +91,7 @@ end;
 | Member | Description |
 |---|---|
 | `SkipBevelScaling` (default `True`) | Keeps TPanel bevel and border widths unscaled. |
-| `ResetOnShow` (default `False`) | Restores the original size and layout every time the form is shown. |
+| `ResetOnShow` (default `False`) | Restores the original window state, size and layout every time the form is shown. |
 | `BeforeShow`, `AfterShow` | Around the scaler on every form show. On the first show `BeforeShow` runs before the reference model is captured. |
 | `BeforeResize`, `AfterResize` | Around the scaler on every resize. Use `AfterResize` for adjustments the scaler does not make (fonts, controls outside the model, custom drawing). |
 | `DoShow`, `DoResize` (protected, virtual) | Override in a descendant; call `inherited` to run the events and the scaler. |
@@ -120,6 +120,14 @@ The reference model is captured on the first show. After adding controls call `S
 **Fonts do not grow.**
 By design in 1.0: font scaling depends on DPI, platform and OS version too much to be deterministic. Use `AfterResize` if you need it.
 
+**A form closed maximized "jumps" when it is shown again with `ResetOnShow`.**
+The reset happens in `OnShow`, when the window is already visible, so the transition to the original state can be seen. To avoid it, set `WindowState := wsNormal` in the form's `OnClose`.
+
+**Edits and combo boxes overlap when the form is made very small.**
+TEdit, TComboBox and similar controls have a height imposed by the widgetset and the font, and fonts are not scaled in 1.0. Set the form's `Constraints.MinWidth` / `Constraints.MinHeight` (e.g. to the design size or a reasonable fraction of it).
+
+**On Qt5/Qt6 the bottom of the PageControl tabs is clipped.** Widgetset behaviour; it does not affect other controls.
+
 **TToolButton is not scaled.** Intentional. TSpeedButton is scaled normally.
 
 **BorderSpacing.** To scale a control's BorderSpacing set `MyPanel.Tag := MyPanel.Tag or JCSCALER_BORDER_TAG;` (TWinControl descendants, LCL only).
@@ -127,14 +135,14 @@ By design in 1.0: font scaling depends on DPI, platform and OS version too much 
 ## Limitations (1.0)
 
 - No font scaling.
-- Moving a `Form.Scaled` window between monitors with different DPI is not handled.
+- A DPI change at run time is not handled: moving a `Form.Scaled` window to a monitor with different scaling, or changing the system scaling while the application runs (also while the window is minimized). Workaround: call `ScalerInit` and `ScalerOnShow` again after the change.
 - One `TJCScaler` per form; the owner must be a `TForm`.
-- Tested on Windows 11 (Lazarus 4.8), macOS 27 (Lazarus 4.8, Cocoa) and Linux/GTK2 (Lazarus 3.0, FPC 3.2.2). The Qt widgetset has not been tested.
+- Tested on Windows 11 (Lazarus 4.8), macOS 27 (Lazarus 4.8, Cocoa) and Linux/GTK2 (Lazarus 3.0, FPC 3.2.2). Also checked with Lazarus 3.8, 5.0 and main, and with GTK3, Qt5 and Qt6 on Linux.
 - **Delphi (unofficial):** the core compiles as source with Delphi VCL — verified with Delphi 13.2 (Win64), including third-party controls (TMS UI Pack PageControl, RxDBGrid). Manual integration only, no package; `JCSCALER_BORDER_TAG` is ignored and `TSplitter` (a graphic control in VCL) gets generic scaling only. The demo and the component are Lazarus-only.
 
 ## Requirements
 
-Lazarus 3.0+ with FPC 3.2.2+ (tested with Lazarus 4.8 on Windows 11 and macOS 27, and Lazarus 3.0 on Linux). Widgetsets: Win32/Win64, Cocoa, GTK2; Qt not tested. Delphi (unofficial, manual integration): verified with Delphi 13.2 (Win64).
+Lazarus 3.0+ with FPC 3.2.2+ (tested with Lazarus 4.8 on Windows 11 and macOS 27, and Lazarus 3.0 on Linux). Widgetsets: Win32/Win64, Cocoa, GTK2; GTK3, Qt5 and Qt6 also checked. Delphi (unofficial, manual integration): verified with Delphi 13.2 (Win64).
 
 ## Repository layout
 

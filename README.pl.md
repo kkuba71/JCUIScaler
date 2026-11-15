@@ -91,7 +91,7 @@ end;
 | Element | Opis |
 |---|---|
 | `SkipBevelScaling` (domyślnie `True`) | Nie skaluje szerokości bevelów i ramek TPanel. |
-| `ResetOnShow` (domyślnie `False`) | Przy każdym pokazaniu formularza przywraca oryginalny rozmiar i układ. |
+| `ResetOnShow` (domyślnie `False`) | Przy każdym pokazaniu formularza przywraca oryginalny stan okna, rozmiar i układ. |
 | `BeforeShow`, `AfterShow` | Przed i po skalerze przy każdym pokazaniu formularza. Przy pierwszym pokazaniu `BeforeShow` działa przed zapisaniem modelu referencyjnego. |
 | `BeforeResize`, `AfterResize` | Przed i po skalerze przy każdej zmianie rozmiaru. `AfterResize` służy do dostosowań, których skaler nie robi (czcionki, kontrolki spoza modelu, rysowanie własne). |
 | `DoShow`, `DoResize` (protected, virtual) | Do nadpisania w klasie potomnej; `inherited` uruchamia zdarzenia i skaler. |
@@ -120,6 +120,14 @@ Model referencyjny jest zapisywany przy pierwszym pokazaniu. Po dodaniu kontrole
 **Czcionki się nie powiększają.**
 Celowo w 1.0: skalowanie czcionek za bardzo zależy od DPI, platformy i wersji systemu, żeby było deterministyczne. W razie potrzeby użyj `AfterResize`.
 
+**Formularz zamknięty jako zmaksymalizowany „skacze” przy ponownym pokazaniu z `ResetOnShow`.**
+Reset odbywa się w `OnShow`, gdy okno jest już widoczne, więc przejście do stanu oryginalnego jest widać. Aby go uniknąć, ustaw `WindowState := wsNormal` w `OnClose` formularza.
+
+**Pola edycyjne i listy rozwijane nachodzą na siebie przy bardzo małym oknie.**
+TEdit, TComboBox i podobne kontrolki mają wysokość wymuszaną przez widgetset i czcionkę, a w wersji 1.0 czcionki nie są skalowane. Ustaw formularzowi `Constraints.MinWidth` / `Constraints.MinHeight` (np. na rozmiar projektowy albo jego rozsądny ułamek).
+
+**Na Qt5/Qt6 dół zakładek PageControl jest przycięty.** To zachowanie widgetsetu; nie wpływa na inne kontrolki.
+
 **TToolButton nie jest skalowany.** Celowo. TSpeedButton jest skalowany normalnie.
 
 **BorderSpacing.** Aby skalować BorderSpacing kontrolki, ustaw `MyPanel.Tag := MyPanel.Tag or JCSCALER_BORDER_TAG;` (potomkowie TWinControl, tylko LCL).
@@ -127,14 +135,14 @@ Celowo w 1.0: skalowanie czcionek za bardzo zależy od DPI, platformy i wersji s
 ## Ograniczenia (1.0)
 
 - Brak skalowania czcionek.
-- Przenoszenie okna z `Form.Scaled` między monitorami o różnym DPI nie jest obsługiwane.
+- Zmiana DPI w trakcie działania nie jest obsługiwana: przeniesienie okna z `Form.Scaled` na monitor o innym skalowaniu albo zmiana skalowania systemu w trakcie działania aplikacji (także przy zminimalizowanym oknie). Obejście: po zmianie ponownie wywołać `ScalerInit` i `ScalerOnShow`.
 - Jeden `TJCScaler` na formularz; właścicielem musi być `TForm`.
-- Testowane na Windows 11 (Lazarus 4.8), macOS 27 (Lazarus 4.8, Cocoa) i Linux/GTK2 (Lazarus 3.0, FPC 3.2.2). Widgetset Qt nie był testowany.
+- Testowane na Windows 11 (Lazarus 4.8), macOS 27 (Lazarus 4.8, Cocoa) i Linux/GTK2 (Lazarus 3.0, FPC 3.2.2). Sprawdzone również z Lazarusem 3.8, 5.0 i main oraz z GTK3, Qt5 i Qt6 na Linuksie.
 - **Delphi (nieoficjalnie):** rdzeń kompiluje się jako kod źródłowy w Delphi VCL — zweryfikowane w Delphi 13.2 (Win64), także z kontrolkami zewnętrznymi (TMS UI Pack PageControl, RxDBGrid). Tylko integracja ręczna, bez pakietu; `JCSCALER_BORDER_TAG` jest ignorowany, a `TSplitter` (w VCL kontrolka graficzna) dostaje tylko ogólne skalowanie. Demo i komponent są wyłącznie dla Lazarusa.
 
 ## Wymagania
 
-Lazarus 3.0+ z FPC 3.2.2+ (testowane z Lazarusem 4.8 na Windows 11 i macOS 27 oraz Lazarusem 3.0 na Linuksie). Widgetsety: Win32/Win64, Cocoa, GTK2; Qt nie był testowany. Delphi (nieoficjalnie, integracja ręczna): zweryfikowane w Delphi 13.2 (Win64).
+Lazarus 3.0+ z FPC 3.2.2+ (testowane z Lazarusem 4.8 na Windows 11 i macOS 27 oraz Lazarusem 3.0 na Linuksie). Widgetsety: Win32/Win64, Cocoa, GTK2; sprawdzone również GTK3, Qt5 i Qt6. Delphi (nieoficjalnie, integracja ręczna): zweryfikowane w Delphi 13.2 (Win64).
 
 ## Struktura repozytorium
 

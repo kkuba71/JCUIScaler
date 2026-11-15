@@ -11,7 +11,7 @@
 }
 
 {
-  JCUIScaler.pas - JCUIScaler 1.0
+  JCUIScaler.pas - JCUIScaler 1.0.1
 
   JCUIScaler is a deterministic UI scaling system for Lazarus/FPC.
   Source-level compatible with Delphi VCL (unofficial, manual integration only;
@@ -109,14 +109,12 @@ type
 
     // Original form dimensions
     FFirstShow: boolean;
+    FRestoring: boolean;
+    FormOriginalWindowState: TWindowState;
     FormOriginalWidth: integer;
     FormOriginalHeight: integer;
     FormOriginalLeft: integer;
     FormOriginalTop: integer;
-
-    FLastWindowState: TWindowState;
-    FLastMaxWidth: integer;
-    FLastMaxHeight: integer;
 
     // Skip bevel scaling on TPanel
     FSkipBevels: boolean;
@@ -174,8 +172,10 @@ type
 procedure TJCUIScaler.ScalerInit(AForm: TForm);
 begin
   FForm := AForm;
+  FormOriginalWindowState := FForm.WindowState;
   FSkipBevels := True;
   FResetOnShow := False;
+  FRestoring := False;
   GridLastWOffset := 0;
   FFirstShow := True;
 end;
@@ -196,9 +196,9 @@ end;
 procedure TJCUIScaler.ScalerOnResize;
 begin
   if FFirstShow then Exit;
-  FLastMaxWidth := FForm.Width;
-  FLastMaxHeight := FForm.Height;
-  FLastWindowState := FForm.WindowState;
+  // Ignore resize events raised by RestoreInitialScale itself
+  // (synchronous in VCL and LCL/Win32).
+  if FRestoring then Exit;
   ScaleForm;
 end;
 
@@ -295,72 +295,65 @@ procedure TJCUIScaler.RestoreInitialScale;
 var
   ScaleBackX: double;
   ScaleBackY: double;
-  CurrentWidth: integer;
-  CurrentHeight: integer;
-   i: integer;
+  i: integer;
+  StateChanged: boolean;
   NeedReset: boolean;
 begin
-
   if FFirstShow then Exit;
 
-  // Guard: detect a call made right after leaving wsMaximized, while the form
-  // still reports the maximized size.
-   if (FForm.WindowState = wsNormal) and (FLastWindowState = wsMaximized) and
-      (FForm.Width = FLastMaxWidth) and (FForm.Height = FLastMaxHeight) then
-   begin
-     FForm.WindowState := wsMaximized;
-     FForm.WindowState := wsNormal;
-     FLastWindowState := wsNormal;
-   end;
+  // Window-state changes and SetBounds may raise OnResize synchronously
+  // (VCL, LCL/Win32). Those events are ignored while restoring; the form
+  // is scaled once, from the reference model, at the end.
+  FRestoring := True;
+  try
+    // 1. Window state recorded in ScalerInit.
+    StateChanged := FForm.WindowState <> FormOriginalWindowState;
+    if StateChanged then
+      FForm.WindowState := FormOriginalWindowState;
 
-  CurrentWidth := FForm.Width;
-  CurrentHeight := FForm.Height;
+    // 2. Original size and position, if they differ.
+    NeedReset := (FForm.Width > 0) and (FForm.Height > 0) and
+      ((FForm.Width <> FormOriginalWidth) or (FForm.Height <> FormOriginalHeight) or
+       (FForm.Left <> FormOriginalLeft) or (FForm.Top <> FormOriginalTop));
 
+    if NeedReset then
+    begin
+      // Brute-force proportional restore (design decision F-01): the current
+      // bounds of every control in the reference model are scaled back by the
+      // inverse ratio. ScaleForm below then recomputes them at scale 1; the
+      // proportional step still matters when ScaleForm does not run (form
+      // smaller than MIN_FORM_WIDTH/HEIGHT). Font size is restored where
+      // recorded, to prepare for future font scaling support.
+      ScaleBackX := FormOriginalWidth / FForm.Width;
+      ScaleBackY := FormOriginalHeight / FForm.Height;
 
-  if (CurrentWidth <= 0) or (CurrentHeight <= 0) then
-    Exit;
+      FForm.SetBounds(FormOriginalLeft, FormOriginalTop,
+        FormOriginalWidth, FormOriginalHeight);
 
-  // Do nothing if the form is already at its original size and position
-  NeedReset :=
-    (CurrentWidth <> FormOriginalWidth) or (CurrentHeight <> FormOriginalHeight) or
-    (FForm.Left <> FormOriginalLeft) or (FForm.Top <> FormOriginalTop);
-
-  if not NeedReset then
-    Exit;
-
-  // Brute-force proportional restore (design decision F-01): the form is set
-  // back to its original bounds and the current bounds of every control in
-  // the reference model (CtrlOrigs) are scaled back by the inverse ratio.
-  // Controls outside the model are not modified directly. The subsequent
-  // OnResize -> ScalerOnResize recomputes all model controls at scale 1, so
-  // the final state matches the reference model (verified on Windows and
-  // GTK2). Font size is restored from the reference model where available,
-  // to prepare for future font scaling support.
-  ScaleBackX := FormOriginalWidth / CurrentWidth;
-  ScaleBackY := FormOriginalHeight / CurrentHeight;
-
-  FForm.SetBounds(
-    FormOriginalLeft,
-    FormOriginalTop,
-    FormOriginalWidth,
-    FormOriginalHeight
-    );
-
-  for i := 0 to High(CtrlOrigs) do
-  begin
-    if not Assigned(CtrlOrigs[i].Ctrl) then
-      Continue;
-    CtrlOrigs[i].Ctrl.Left := LocalRound(CtrlOrigs[i].Ctrl.Left * ScaleBackX);
-    CtrlOrigs[i].Ctrl.Top := LocalRound(CtrlOrigs[i].Ctrl.Top * ScaleBackY);
-    CtrlOrigs[i].Ctrl.Width := LocalRound(CtrlOrigs[i].Ctrl.Width * ScaleBackX);
-    CtrlOrigs[i].Ctrl.Height := LocalRound(CtrlOrigs[i].Ctrl.Height * ScaleBackY);
-    // Restore original font size where recorded.
-    // Has no visible effect in 1.0 (font scaling not yet active),
-    // but ensures correctness once font scaling is implemented.
-    if CtrlOrigs[i].OrigFontSize > 0 then
-      TJCControlAccess(CtrlOrigs[i].Ctrl).Font.Size := CtrlOrigs[i].OrigFontSize;
+      for i := 0 to High(CtrlOrigs) do
+      begin
+        if not Assigned(CtrlOrigs[i].Ctrl) then
+          Continue;
+        CtrlOrigs[i].Ctrl.Left := LocalRound(CtrlOrigs[i].Ctrl.Left * ScaleBackX);
+        CtrlOrigs[i].Ctrl.Top := LocalRound(CtrlOrigs[i].Ctrl.Top * ScaleBackY);
+        CtrlOrigs[i].Ctrl.Width := LocalRound(CtrlOrigs[i].Ctrl.Width * ScaleBackX);
+        CtrlOrigs[i].Ctrl.Height := LocalRound(CtrlOrigs[i].Ctrl.Height * ScaleBackY);
+        if CtrlOrigs[i].OrigFontSize > 0 then
+          TJCControlAccess(CtrlOrigs[i].Ctrl).Font.Size := CtrlOrigs[i].OrigFontSize;
+      end;
+    end;
+  finally
+    FRestoring := False;
   end;
-  FForm.Repaint;
+
+  // 3. One scaling pass from the reference model, only if anything was
+  // restored. Otherwise the last resize already laid the form out for its
+  // current (original) size.
+  if StateChanged or NeedReset then
+  begin
+    ScaleForm;
+    FForm.Repaint;
+  end;
 end;
 
 (*  Implementation map — included sections ({$I} includes, part of this unit):

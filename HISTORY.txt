@@ -2,7 +2,48 @@ JCUIScaler — Release History
 =============================
 
 --------------------------------------------------------------------------------
-2026-11-14  main (unreleased) — grid scaling with hidden columns
+2026-11-15  1.0.1 (unreleased) — ResetOnShow: window state, no recursive resize
+--------------------------------------------------------------------------------
+
+Core (JCUIScaler.pas)
+  - RestoreInitialScale restores the window state recorded in ScalerInit
+    (new field FormOriginalWindowState): a form closed maximized now reopens
+    in its original state.
+  - Resize events raised during the restore (synchronous WM_SIZE in VCL and
+    LCL/Win32) are ignored (new field FRestoring); the form is scaled once,
+    from the reference model, after the restore - and only if the window
+    state or the bounds were actually restored.
+  - Removed the "leaving wsMaximized" guard and its fields FLastWindowState,
+    FLastMaxWidth, FLastMaxHeight: made redundant by the explicit window-state
+    restore, and it caused an extra maximize/restore jump.
+  - Repaint only after the final scaling pass.
+  - Without ResetOnShow, behaviour is identical to 1.0.
+
+Documentation
+  - Specification R1-11 (PL and EN): section 8.4 (RestoreInitialScale:
+    window state, single scaling pass, OnClose tip against the visible
+    transition; note on Minimize/Restore and Maximize/Restore of a visible
+    form), section 9.1 (ResetOnShow), section 14 (tests), section 16.
+    Document properties updated.
+  - Specification R1-11 also: section 10 (new limitations: DPI change at
+    run time, also while the window is minimized; fixed-height controls),
+    section 13 (also checked: Lazarus 3.8, 5.0, main; GTK3, Qt5, Qt6),
+    section 13.1 (Constraints.MinWidth/MinHeight for fixed-height controls;
+    clipped PageControl tabs on Qt5/Qt6; OnResize at the end of the drag in
+    Lazarus 5.0/main on Windows).
+  - README (EN, PL): ResetOnShow description; FAQ entries on the visible
+    transition when a form closed maximized is shown again, on fixed-height
+    controls and on Qt5/Qt6 tabs; limitation on a DPI change at run time;
+    tested configurations.
+
+Testing
+  - LCL (GTK2): ResetOnShow after resize and after maximize - second show
+    pixel-identical to the first; reopen without changes - no scaling pass.
+    Demo A/B against 1.0: 12 of 12 screenshots identical.
+  - Windows: Delphi 13.2 (VCL) and Lazarus 4.8 (LCL) verified by the author.
+
+--------------------------------------------------------------------------------
+2026-11-14  1.0.1 (unreleased) — grid scaling with hidden columns
 --------------------------------------------------------------------------------
 
 Core
