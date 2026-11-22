@@ -23,6 +23,11 @@
 {  APPLY CONTROL EXCEPTIONS                                                    }
 {==============================================================================}
 
+type
+  // Access class: ColWidths and GridLineWidth of TCustomGrid are not public
+  // for TDBGrid. Casting through this class compiles in LCL and VCL.
+  TJCGridAccess = class(TCustomGrid);
+
 procedure TJCUIScaler.ApplyControlExceptions(ctrl: TControl;
   overallScaleX, overallScaleY: double);
 var
@@ -33,6 +38,10 @@ var
   scaleFactor: double;
   lastW, sumNew: integer;
   lastVis, lastVisW: integer;
+  availWidth: integer;
+  {$IFNDEF FPC}
+  visCount: integer;
+  {$ENDIF}
   cIdx: integer;
 
   db: TDBGrid;
@@ -111,11 +120,30 @@ begin
           end;
         end;
 
+        // Width available to the data columns: the client width minus the
+        // indicator column and, in VCL, minus the grid lines (VCL column
+        // widths do not include the line, LCL column widths do).
+        availWidth := totalWidth;
+        if dgIndicator in db.Options then
+          availWidth := availWidth - TJCGridAccess(TCustomGrid(db)).ColWidths[0];
+        {$IFNDEF FPC}
+        if dgColLines in db.Options then
+        begin
+          visCount := 0;
+          for i := 0 to db.Columns.Count - 1 do
+            if db.Columns[i].Visible then
+              Inc(visCount);
+          if dgIndicator in db.Options then
+            Inc(visCount);
+          availWidth := availWidth - visCount * TJCGridAccess(TCustomGrid(db)).GridLineWidth;
+        end;
+        {$ENDIF}
+
         // Last column correction: the last VISIBLE column absorbs the
-        // remainder. With all columns visible this is identical to 1.0.
+        // remainder, so that the visible columns fill the available width.
         if lastVis >= 0 then
         begin
-          lastW := lastVisW + (totalWidth - sumNew);
+          lastW := lastVisW + (availWidth - sumNew);
           if Max(1, lastW) - GridLastWOffset > 0 then
             db.Columns[lastVis].Width := Max(1, lastW) - GridLastWOffset
           else

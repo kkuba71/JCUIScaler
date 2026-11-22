@@ -2,6 +2,36 @@ JCUIScaler — Release History
 =============================
 
 --------------------------------------------------------------------------------
+2026-11-22  1.0.1 (unreleased) — DBGrid column fit: indicator and VCL grid lines
+--------------------------------------------------------------------------------
+
+Core (JCUIScaler.controls.inc, TDBGrid)
+  - The last-column correction fits the visible columns into the width
+    actually available to them instead of the whole client width:
+    minus the indicator column (dgIndicator, its actual width ColWidths[0]),
+    in LCL and VCL; in VCL also minus GridLineWidth per visible column and
+    for the indicator (dgColLines), because VCL column widths do not include
+    the grid line while LCL column widths do.
+  - Previously the columns overflowed by these widths (LCL/GTK2: 12 px with
+    the indicator) and a horizontal scroll bar appeared.
+  - New access class TJCGridAccess (ColWidths, GridLineWidth); new
+    {$IFNDEF FPC} block for the VCL grid lines.
+  - Unchanged for TDBGrid without the indicator in the LCL.
+
+Documentation
+  - Specification R1-12 (PL and EN): section 5.3 (available width for the
+    TDBGrid columns), section 12.3 (access classes, four conditional
+    blocks), section 14 (tests), section 16. Document properties updated.
+
+Testing
+  - LCL (GTK2, Lazarus 3.0): TDBGrid with data, 5 columns, scaling
+    100 % -> 150 % -> 80 % -> 100 %: with the indicator 0 px overflow
+    (previously 12 px); without the indicator identical to the previous
+    version.
+  - Windows: Delphi 13.2 (VCL, rDBGrid) and Lazarus Win64 verified by the
+    author.
+
+--------------------------------------------------------------------------------
 2026-11-15  1.0.1 (unreleased) — ResetOnShow: window state, no recursive resize
 --------------------------------------------------------------------------------
 
